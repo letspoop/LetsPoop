@@ -4,7 +4,7 @@
 
 <p align="center"><b>Who is pooping now, and where?</b></p>
 
-A lightweight, mobile-first joke site. Press the big button, log your poop, and watch bubbles float up across the map. For poopers only. (Peeing? See our sister site, WePee.)
+A lightweight, mobile-first poop logging site. Press the big button, log your poop, and watch bubbles float up across the map. For poopers only. (Peeing? See our sister site, WePee.)
 
 ## 💩 Features
 
@@ -18,15 +18,7 @@ A lightweight, mobile-first joke site. Press the big button, log your poop, and 
 
 Plain HTML, CSS and JavaScript on GitHub Pages, [Supabase](https://supabase.com) for accounts and data, and [Leaflet](https://leafletjs.com) for the map.
 
-## 🚽 Setup
-
-1. Create a Supabase project and run `schema.sql` once in the SQL Editor.
-2. Turn off **Confirm email** in the Email provider settings.
-3. Put your project URL, publishable key and username domain in `config.js`. Never use the secret key.
-4. Run `python make_places.py`, then import `places.csv` into the `places` table.
-5. Serve locally with VS Code Live Server, or publish with GitHub Pages.
-
-## 📁 Files
+## 🚽 Files
 
 | File | Purpose |
 |---|---|
@@ -34,9 +26,6 @@ Plain HTML, CSS and JavaScript on GitHub Pages, [Supabase](https://supabase.com)
 | `config.js` | Supabase settings |
 | `privacy.html` | Terms and privacy |
 | `wepee.html` | Under construction, forever |
-| `schema.sql` | Database and access rules |
-| `delete_account.sql` | Only for databases set up before account deletion was added |
-| `make_places.py` | ZIP codes and neighborhood names |
 
 ## Roadmap
 
