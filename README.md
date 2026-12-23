@@ -25,7 +25,7 @@ Plain HTML, CSS and JavaScript on GitHub Pages, [Supabase](https://supabase.com)
 | `index.html`, `app.js` | The site |
 | `config.js` | Supabase settings |
 | `privacy.html` | Terms and privacy |
-| `wepee.html` | Under construction, forever |
+| `wepee.html` | Sister site, currently under construction |
 
 ## Roadmap
 
