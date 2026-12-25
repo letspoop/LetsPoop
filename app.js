@@ -52,7 +52,7 @@ function entry(l, mine) {
   return el('div', { className: 'entry' },
     l.username === 'anonymous Pooper' ? el('b', {}, l.username) : link(l.username || me.username, '#u/' + (l.username || me.username)),
     ' · ' + new Date(l.created_at).toLocaleString() + ' · ',
-    (l.label || l.places?.label) + ' (' + l.zip + ')',
+    link((l.label || l.places?.label) + ' (' + l.zip + ')', '#all/' + encodeURIComponent(l.label || l.places?.label)),
     el('p', {}, l.comment || ''),
     mine ? button('Delete', async () => { if (!await confirmDelete()) return; check(await db.from('logs').delete().eq('id', l.id)); route(); }, 'small')
          : button('Report', () => report('log', l.id), 'small'));
@@ -87,6 +87,7 @@ async function home() {
     button('I’m only peeing', () => location.hash = 'wepee', 'small'),
     el('h2', {}, 'Fresh Logs'),
     ...(latest.length ? latest.map(l => entry(l, own.has(l.id))) : [el('p', {}, 'All stalls quiet. Be the first.')]),
+    button('View all Logs', () => location.hash = 'all'),
     el('p', {}, link('My profile', '#u/' + me.username), ' | ', link('Terms', 'privacy.html'), ' | ', button('Log out', async () => { await db.auth.signOut(); route(); }, 'small')));
   map = L.map(mapBox).setView([44.97, -93.26], 10);
   // Center on the user. Minneapolis stays if location is off.
@@ -146,6 +147,37 @@ async function form(found) {
   name();
 }
 
+let oldestFirst = false;
+async function allLogs(query) {
+  const search = el('input', { placeholder: 'Neighborhood, city or ZIP', value: query, type: 'search' });
+  const go = () => {
+    const next = '#all' + (search.value.trim() ? '/' + encodeURIComponent(search.value.trim()) : '');
+    if (location.hash === next) route(); else location.hash = next;
+  };
+  search.onkeydown = e => { if (e.key === 'Enter') go(); };
+  const list = el('div');
+  let last = null;
+  const more = button('Load more', load);
+  async function load() {
+    more.disabled = true;
+    let q = db.from('feed').select().order('id', { ascending: oldestFirst }).limit(25);
+    if (query) q = /^\d+$/.test(query) ? q.like('zip', query + '%') : q.ilike('label', '%' + query + '%');
+    if (last) q = oldestFirst ? q.gt('id', last) : q.lt('id', last);
+    const logs = check(await q);
+    const own = new Set(check(await db.from('logs').select('id').in('id', logs.map(l => l.id))).map(l => l.id));
+    list.append(...logs.map(l => entry(l, own.has(l.id))));
+    if (logs.length) last = logs.at(-1).id;
+    if (!list.children.length) list.append(el('p', {}, 'No Logs here yet.'));
+    more.disabled = false;
+    more.hidden = logs.length < 25;
+  }
+  show(el('h2', {}, 'All Logs'), search, button('Search', go, 'small'),
+    query && button('Clear search', () => location.hash = 'all', 'small'),
+    button(oldestFirst ? 'Sorted: oldest first' : 'Sorted: newest first', () => { oldestFirst = !oldestFirst; route(); }, 'small'),
+    list, more);
+  await load();
+}
+
 async function profile(name) {
   const mine = name === me.username;
   const logs = mine
@@ -154,7 +186,7 @@ async function profile(name) {
   show(el('h2', {}, name),
     mine && el('p', {}, el('b', {}, me.is_public ? 'Profile is public' : 'Profile is private')),
     mine ? button(me.is_public ? 'Make private' : 'Make public', async () => {
-      if (!me.is_public && !confirm('Make your profile public?\n\nLogs you post from now on will show your username, neighborhood and time. Any signed-in user can see your history of them on your profile. Earlier private Logs stay anonymous. You can switch back anytime, which removes your name from all Logs.')) return;
+      if (!me.is_public && !confirm('Make your profile public?\n\nLogs you post from now on will show your username, neighborhood and time. Any signed-in user can see your history of them on your profile. People can also find them by searching an area in All Logs. Earlier private Logs stay anonymous. You can switch back anytime, which removes your name from all Logs.')) return;
       check(await db.from('profiles').update({ is_public: !me.is_public }).eq('id', me.id)); route();
     }) : button('Report this user', () => report('profile', name), 'small'),
     mine && el('p', {}, 'Public shows your name on your Logs. Earlier private Logs stay private.'),
@@ -178,6 +210,7 @@ async function route() {
   if (!session) return auth();
   me = check(await db.from('profiles').select().eq('id', session.user.id).single());
   if (page === 'u') return profile(arg);
+  if (page === 'all') return allLogs(decodeURIComponent(arg || ''));
   home();
 }
 addEventListener('hashchange', route);
