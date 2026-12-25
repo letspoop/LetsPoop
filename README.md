@@ -11,8 +11,8 @@ A lightweight, mobile-first poop logging site. Press the big button, log your po
 - **One big button.** “I’m pooping now!” finds your ZIP code and posts a Poop Log with a short comment.
 - **Live map.** Bubbles such as “Someone pooped in Nokomis, Minneapolis!”
 - **Private by default.** Show up as “anonymous Pooper,” or go public with a username.
-- **Moderation.** Everything social is reportable, and three reports hide a log.
-- **Leave anytime.** Delete single logs or your whole account.
+- **Moderation.** Everything social is reportable, and three reports hide a Log.
+- **Leave anytime.** Delete single Logs or your whole account.
 
 ## 🧻 Built with
 

@@ -21,13 +21,40 @@ async function report(kind, target) {
   alert(error ? (error.code === '23505' ? 'You already reported this.' : error.message) : 'Reported. Thank you.');
 }
 
+// Our own popup, because the browser's confirm() can't rename its buttons
+function confirmDelete() {
+  return new Promise(done => {
+    const close = yes => { box.remove(); done(yes); };
+    const box = el('dialog', { oncancel: () => close(false) },
+      el('p', {}, 'Are you sure you want to delete this Log?'),
+      button('Yes, I’m sure', () => close(true)),
+      button('No, keep it Logged', () => close(false)));
+    document.body.append(box);
+    box.showModal();
+  });
+}
+
+// True (and explains why) if the user has to wait before posting
+async function tooSoon() {
+  const wait = check(await db.rpc('poop_wait'));
+  if (!wait) return false;
+  const last = check(await db.from('logs').select('created_at').order('created_at', { ascending: false }).limit(1))[0];
+  const tenLeft = last ? Math.ceil((Date.parse(last.created_at) + 600000 - Date.now()) / 60000) : 0;
+  const time = wait + (wait === 1 ? ' minute' : ' minutes');
+  // A longer wait than the 10-minute timer means the hourly cap, which deleting can't reset
+  alert(wait > tenLeft + 1
+    ? `Slow down! You’ve posted 3 times in the past hour. You need to wait ${time} until you can drop another.`
+    : `Slow down! You just posted a Log. You need to wait ${time} until you can drop another.\nYou can also delete your freshest Log to reset the timer.`);
+  return true;
+}
+
 function entry(l, mine) {
   return el('div', { className: 'entry' },
     l.username === 'anonymous Pooper' ? el('b', {}, l.username) : link(l.username || me.username, '#u/' + (l.username || me.username)),
     ' · ' + new Date(l.created_at).toLocaleString() + ' · ',
     (l.label || l.places?.label) + ' (' + l.zip + ')',
     el('p', {}, l.comment || ''),
-    mine ? button('Delete', async () => { check(await db.from('logs').delete().eq('id', l.id)); route(); }, 'small')
+    mine ? button('Delete', async () => { if (!await confirmDelete()) return; check(await db.from('logs').delete().eq('id', l.id)); route(); }, 'small')
          : button('Report', () => report('log', l.id), 'small'));
 }
 
@@ -53,11 +80,13 @@ async function home() {
   const day = new Date(Date.now() - 864e5).toISOString();
   const logs = check(await db.from('feed').select().gte('created_at', day).order('created_at', { ascending: false }).limit(100));
   const recent = logs.filter(l => Date.now() - new Date(l.created_at) < 15 * 60000);
+  const latest = check(await db.from('feed').select().order('created_at', { ascending: false }).limit(5));
+  const own = new Set(check(await db.from('logs').select('id').in('id', latest.map(l => l.id))).map(l => l.id));
   const mapBox = el('div', { id: 'map' });
   show(mapBox, button('I’m pooping now!', pick, 'big'),
     button('I’m only peeing', () => location.hash = 'wepee', 'small'),
-    el('h2', {}, 'Pooping now'),
-    ...(recent.length ? recent.map(l => entry(l)) : [el('p', {}, 'All stalls quiet. Be the first.')]),
+    el('h2', {}, 'Fresh Logs'),
+    ...(latest.length ? latest.map(l => entry(l, own.has(l.id))) : [el('p', {}, 'All stalls quiet. Be the first.')]),
     el('p', {}, link('My profile', '#u/' + me.username), ' | ', link('Terms', 'privacy.html'), ' | ', button('Log out', async () => { await db.auth.signOut(); route(); }, 'small')));
   map = L.map(mapBox).setView([44.97, -93.26], 10);
   // Center on the user. Minneapolis stays if location is off.
@@ -85,7 +114,8 @@ async function home() {
 }
 
 // Coordinates are rounded (about 100 m), used once to find the ZIP, and never saved
-function pick() {
+async function pick() {
+  if (await tooSoon()) return;
   clearInterval(timer);
   show(el('p', {}, 'Finding your ZIP…'));
   navigator.geolocation.getCurrentPosition(async ({ coords }) => {
@@ -108,7 +138,7 @@ async function form(found) {
   const post = button('Post Poop Log', async () => {
     post.disabled = true;
     const { error } = await db.from('logs').insert({ zip: zip.value, comment: comment.value.trim() });
-    if (error) { post.disabled = false; return alert(error.code === '23503' ? 'Unknown ZIP code.' : error.message); }
+    if (error) { post.disabled = false; if (await tooSoon()) return; return alert(error.code === '23503' ? 'Unknown ZIP code.' : error.message); }
     location.hash = 'home';
     route();
   });
@@ -122,14 +152,15 @@ async function profile(name) {
     ? check(await db.from('logs').select('*, places(label)').order('created_at', { ascending: false }))
     : check(await db.from('feed').select().eq('username', name).order('created_at', { ascending: false }).limit(50));
   show(el('h2', {}, name),
-    mine ? button(me.is_public ? 'Profile is public. Make private' : 'Profile is private. Make public', async () => {
-      if (!me.is_public && !confirm('Make your profile public?\n\nLogs you post from now on will show your username, neighborhood and time. Any signed-in user can see your history of them on your profile. Earlier private logs stay anonymous. You can switch back anytime, which removes your name from all logs.')) return;
+    mine && el('p', {}, el('b', {}, me.is_public ? 'Profile is public' : 'Profile is private')),
+    mine ? button(me.is_public ? 'Make private' : 'Make public', async () => {
+      if (!me.is_public && !confirm('Make your profile public?\n\nLogs you post from now on will show your username, neighborhood and time. Any signed-in user can see your history of them on your profile. Earlier private Logs stay anonymous. You can switch back anytime, which removes your name from all Logs.')) return;
       check(await db.from('profiles').update({ is_public: !me.is_public }).eq('id', me.id)); route();
     }) : button('Report this user', () => report('profile', name), 'small'),
-    mine && el('p', {}, 'Public shows your name on your logs. Earlier private logs stay private.'),
+    mine && el('p', {}, 'Public shows your name on your Logs. Earlier private Logs stay private.'),
     ...logs.map(l => entry(l, mine)),
     mine && button('Delete my account', async () => {
-      if (!confirm('Delete your account and all your logs? This can’t be undone.')) return;
+      if (!confirm('Delete your account and all your Logs? This can’t be undone.')) return;
       check(await db.rpc('delete_me'));
       await db.auth.signOut({ scope: 'local' });
       location.hash = 'home'; route();
