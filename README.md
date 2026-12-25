@@ -4,7 +4,7 @@
 
 <p align="center"><b>Who is pooping now, and where?</b></p>
 
-A lightweight, mobile-first poop logging site. Press the big button, log your poop, and watch bubbles float up across the map. For poopers only. (Peeing? See our sister site, WePee.) Currently live at https://letspoop.github.io/LetsPoop/.
+A lightweight, mobile-first poop logging site. Press the big button, log your poop, and watch bubbles float up across the map. Currently live at https://letspoop.github.io/LetsPoop/.
 
 ## 💩 Features
 
